@@ -1,0 +1,11 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.10.0+cpu
+torchvision==0.25.0+cpu
+transformers>=5.27.1,<6
+fastapi>=0.115,<1
+uvicorn[standard]>=0.32
+python-multipart>=0.0.20
+psycopg[binary,pool]>=3.2,<4
+groq>=1.1.1
+pillow>=12.1.1
+argon2-cffi>=23.1

@@ -1,0 +1,282 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-body: var(--font-source);
+  --font-heading: var(--font-bricolage);
+}
+
+@theme {
+  --color-mist: #eef3ec;
+  --color-surface: #ffffff;
+  --color-canopy: #16352a;
+  --color-leaf: #2c6e49;
+  --color-leaf-dark: #22573a;
+  --color-stone: #55645b;
+  --color-edge: #74877a;
+  --color-line: #cbd8cc;
+  --color-sage: #c4d6c6;
+  --color-rust: #a8461f;
+  --color-sun: #f2c14e;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-mist font-body text-[17px] leading-relaxed text-canopy antialiased md:text-lg;
+  }
+  h1, h2, h3 {
+    @apply font-heading font-semibold text-balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-leaf);
+    outline-offset: 3px;
+  }
+  .on-dark :focus-visible {
+    outline-color: var(--color-sun);
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-[1160px] px-5 md:px-8;
+  }
+  .section {
+    @apply py-16 md:py-28;
+  }
+  .page-title {
+    @apply text-[40px] leading-[1.05] md:text-[64px];
+  }
+  .section-title {
+    @apply text-[28px] leading-[1.15] md:text-[40px];
+  }
+  .subheading {
+    @apply text-xl leading-[1.3] md:text-[22px];
+  }
+  .small-text {
+    @apply text-[15px] leading-normal;
+  }
+  .measure {
+    max-width: 65ch;
+  }
+  .btn-primary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-leaf px-6 font-semibold text-white transition-colors duration-150 hover:bg-leaf-dark disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-edge bg-surface px-5 font-semibold text-canopy transition-colors duration-150 hover:bg-mist disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .text-link {
+    @apply font-semibold text-leaf underline underline-offset-4 transition-colors duration-150 hover:text-leaf-dark;
+  }
+  .field-label {
+    @apply mb-1.5 block font-semibold;
+  }
+  .field-input {
+    @apply min-h-12 w-full rounded-md border border-edge bg-surface px-3.5 py-2.5 text-canopy placeholder:text-stone aria-invalid:border-rust aria-invalid:ring-1 aria-invalid:ring-rust;
+  }
+  .field-error {
+    @apply mt-1.5 text-[15px] font-semibold text-rust;
+  }
+  .field-hint {
+    @apply mt-1.5 text-[15px] text-stone;
+  }
+  .action-link {
+    @apply inline-flex min-h-11 items-center px-1 text-[15px] font-semibold text-stone underline-offset-4 transition-colors duration-150 hover:text-canopy hover:underline disabled:opacity-50;
+  }
+  .panel {
+    @apply rounded-xl border border-line bg-surface;
+  }
+  .fade-in {
+    animation: fade-in 200ms ease-out;
+  }
+}
+
+/* ── Home hero: pointer-following vein pattern, warm glow and depth shift ── */
+.hero {
+  --mx: 50%;
+  --my: 50%;
+  --px: 0;
+  --py: 0;
+}
+.hero-photos {
+  transform: translate3d(calc(var(--px) * -14px), calc(var(--py) * -14px), 0);
+  transition: transform 600ms ease-out;
+}
+.hero-veins,
+.hero-glow {
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+  pointer-events: none;
+}
+.hero[data-pointer="on"] .hero-veins,
+.hero[data-pointer="on"] .hero-glow {
+  opacity: 1;
+}
+.hero-glow {
+  background: radial-gradient(circle 320px at var(--mx) var(--my), rgb(242 193 78 / 0.14), transparent 70%);
+}
+.hero-veins {
+  /* Seamless 200px tile of branching leaf veins */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23c4d6c6' stroke-opacity='.55' stroke-linecap='round'%3E%3Cpath stroke-width='1.6' d='M0 100C50 92 150 108 200 100'/%3E%3Cpath stroke-width='1.1' d='M45 96C58 70 70 38 84 0M45 96C56 124 66 160 76 200M125 104C140 80 160 58 200 46M125 104C138 130 162 150 200 156M0 46C20 52 34 68 45 96M0 156C18 150 34 132 45 96'/%3E%3Cpath stroke-width='.7' d='M64 52C80 56 96 50 108 38M60 140C78 136 94 144 104 158M150 78C150 64 160 52 172 46M150 128C152 144 162 152 174 156M20 60C26 76 22 88 12 96M22 140C30 128 30 114 24 104M84 0C96 18 110 26 128 24M76 200C92 184 108 180 126 184M128 24C130 46 126 66 125 104M126 184C128 160 126 132 125 104'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 300px 300px;
+  mask-image: radial-gradient(circle 240px at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 0.5) 45%, transparent 75%);
+  animation: veins-drift 60s linear infinite;
+}
+@keyframes veins-drift {
+  to { background-position: 300px 150px; }
+}
+
+/* ── Plant assistant: glass window ── */
+.glass {
+  background: rgb(255 255 255 / 0.86);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow:
+    0 0 0 1px rgb(22 53 42 / 0.06),
+    0 2px 6px rgb(22 53 42 / 0.06),
+    0 24px 56px -12px rgb(22 53 42 / 0.32);
+}
+.glass-btn {
+  color: var(--color-canopy);
+  background: rgb(22 53 42 / 0.06);
+  transition: background-color 150ms ease;
+}
+.glass-btn:hover:not(:disabled) { background: rgb(22 53 42 / 0.12); }
+.glass-btn:disabled { opacity: 0.45; }
+.glass-chip {
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 0 0 1px rgb(22 53 42 / 0.12);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.glass-chip:hover { background: #fff; box-shadow: 0 0 0 1px var(--color-leaf); }
+
+/* Fixed to the screen, never to the page: above the robot on phones, to its left from 640px */
+.assistant-window {
+  left: 12px;
+  right: 12px;
+  bottom: 130px;
+  height: min(560px, calc(100dvh - 130px - 80px));
+  transform-origin: calc(100% - 24px) 100%;
+  transition: opacity 220ms ease, transform 280ms cubic-bezier(0.2, 0.9, 0.25, 1), visibility 0s linear 0s;
+}
+.assistant-window[data-open="false"] {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px) scale(0.96);
+  transition: opacity 180ms ease, transform 220ms ease-in, visibility 0s linear 220ms;
+}
+@media (min-width: 640px) {
+  .assistant-window {
+    left: auto;
+    right: 108px;
+    bottom: 24px;
+    width: 384px;
+    height: min(620px, calc(100dvh - 24px - 96px));
+    transform-origin: 100% 100%;
+  }
+}
+/* Where the robot is shown, keep the footer's last lines clear of it */
+body:has(.bot-button) .footer-bottom { padding-bottom: 136px; }
+@media (min-width: 640px) { body:has(.bot-button) .footer-bottom { padding-bottom: 24px; padding-right: 96px; } }
+.assistant-launcher { right: 16px; bottom: 16px; }
+@media (min-width: 640px) { .assistant-launcher { right: 24px; bottom: 24px; } }
+
+.bot-button {
+  display: block;
+  width: 64px;
+  aspect-ratio: 202 / 336;
+  border-radius: 20px;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 10px 14px rgb(22 53 42 / 0.28));
+  transition: transform 200ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.bot-button:hover { transform: translateY(-2px) scale(1.04); }
+.bot-button:active { transform: scale(0.97); }
+@media (min-width: 640px) { .bot-button { width: 72px; } }
+
+.bot-greeting {
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: 58%;
+  width: max-content;
+  max-width: 200px;
+  border-radius: 16px 16px 4px 16px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px) scale(0.95);
+  transform-origin: 100% 100%;
+  transition: opacity 250ms ease, transform 300ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.bot-greeting[data-show="true"] { opacity: 1; transform: none; }
+
+/* ── Robot animation: whole-body hover, leaves in a breeze, thinking bulb ── */
+.bot {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: bot-hover 4.8s ease-in-out infinite;
+}
+.bot-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  pointer-events: none;
+}
+.bot-leaves {
+  transform-origin: 51.98% 18.15%; /* where the stem leaves the head */
+  animation: leaf-sway 3.8s ease-in-out infinite;
+}
+.bot-bulb { animation: bulb-float 3.2s ease-in-out infinite; }
+.bot-glow {
+  position: absolute;
+  left: 24.75%;
+  top: 58%;
+  width: 95%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 214 92 / 0.55), rgb(255 214 92 / 0) 65%);
+  animation: bulb-glow 3.2s ease-in-out infinite;
+}
+@keyframes bot-hover {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes leaf-sway {
+  0%, 100% { transform: rotate(-3deg); }
+  30% { transform: rotate(4deg); }
+  55% { transform: rotate(1deg); }
+  75% { transform: rotate(5deg); }
+}
+@keyframes bulb-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.4%); }
+}
+@keyframes bulb-glow {
+  0%, 100% { opacity: 0.35; scale: 0.9; }
+  50% { opacity: 0.85; scale: 1.05; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Looping animations would flicker at 0.01ms: hold them still instead */
+  .bot, .bot *, .hero-veins { animation: none !important; }
+}

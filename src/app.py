@@ -4,8 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import streamlit as st
 import torch
-import torch.nn as nn
-from torchvision import transforms, models
+from transformers import AutoImageProcessor, AutoModelForImageClassification
 from PIL import Image
 import matplotlib
 matplotlib.use('Agg')
@@ -72,30 +71,18 @@ CONFIDENCE_THRESHOLD = 60.0
 
 
 # ── Model loader ──────────────────────────────
+MODEL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'plant-model')
+
+
 @st.cache_resource
 def load_model():
-    MODEL_PATH = r'C:\Users\goray\Desktop\FYP\PDS\assets\plant_disease_model.pth'
-    device     = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    checkpoint = torch.load(MODEL_PATH, map_location=device)
-    class_to_idx = checkpoint['class_to_idx']
-    idx_to_class = {v: k for k, v in class_to_idx.items()}
-    num_classes  = len(class_to_idx)
-    model = models.resnet50(weights=None)
-    model.fc = nn.Sequential(
-        nn.Dropout(0.4),
-        nn.Linear(model.fc.in_features, num_classes)
-    )
-    model.load_state_dict(checkpoint['model_state_dict'])
-    model.to(device).eval()
-    return model, idx_to_class, device
-
-
-transform = transforms.Compose([
-    transforms.Resize(256),
-    transforms.CenterCrop(224),
-    transforms.ToTensor(),
-    transforms.Normalize([0.485,0.456,0.406],[0.229,0.224,0.225]),
-])
+    device    = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    processor = AutoImageProcessor.from_pretrained(MODEL_DIR)
+    model     = AutoModelForImageClassification.from_pretrained(MODEL_DIR).to(device).eval()
+    # Model indices follow the PlantVillage folder order, which matches DISEASE_INFO keys.
+    idx_to_class = dict(enumerate(DISEASE_INFO))
+    assert len(idx_to_class) == model.config.num_labels, "Model classes do not match DISEASE_INFO"
+    return model, processor, idx_to_class, device
 
 
 def render_top5_chart(top5, idx_to_class):
@@ -138,7 +125,7 @@ render_header()
 
 # Model loading
 with st.spinner('Initializing AI model…'):
-    model, idx_to_class, device = load_model()
+    model, processor, idx_to_class, device = load_model()
 st.markdown("""
 <div style="padding: 12px 60px 0">
     <div style="background:rgba(45,158,95,0.1); border:1px solid rgba(45,158,95,0.25);
@@ -177,14 +164,14 @@ if uploaded:
                     border:1px solid rgba(45,158,95,0.2);
                     box-shadow:0 8px 32px rgba(0,0,0,0.4)">
         """, unsafe_allow_html=True)
-        st.image(img, caption='', use_container_width=True)
+        st.image(img, width='stretch')
         st.markdown("</div>", unsafe_allow_html=True)
 
     # Predict
     with st.spinner('Analyzing leaf…'):
-        tensor = transform(img).unsqueeze(0).to(device)
+        tensor = processor(images=img, return_tensors='pt')['pixel_values'].to(device)
         with torch.no_grad():
-            output = model(tensor)
+            output = model(pixel_values=tensor).logits
             probs  = torch.softmax(output, dim=1)[0]
             top5   = probs.topk(5)
 
@@ -221,7 +208,7 @@ if uploaded:
             <div class="chart-card">
         """, unsafe_allow_html=True)
         fig = render_top5_chart(top5, idx_to_class)
-        st.pyplot(fig, use_container_width=True)
+        st.pyplot(fig, width='stretch')
         plt.close(fig)
         st.markdown("</div></div>", unsafe_allow_html=True)
 

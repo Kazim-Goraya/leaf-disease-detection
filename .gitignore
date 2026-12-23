@@ -1,5 +1,6 @@
 # .gitignore
-assets/plant_disease_model.pth
+assets/
 __pycache__/
 *.pyc
 .env
+.venv/

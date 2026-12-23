@@ -589,7 +589,7 @@ def render_header():
             </div>
             <div class="hero-divider"></div>
             <div class="stat-pill">
-                <span class="stat-num">ResNet50</span>
+                <span class="stat-num">MobileNetV2</span>
                 <span class="stat-label">Architecture</span>
             </div>
         </div>
@@ -618,7 +618,7 @@ def render_upload_section():
     with st.container():
         st.markdown('<div style="padding: 0 60px">', unsafe_allow_html=True)
         uploaded = st.file_uploader(
-            "",
+            "Upload leaf image",
             type=['jpg', 'jpeg', 'png'],
             label_visibility="collapsed"
         )
