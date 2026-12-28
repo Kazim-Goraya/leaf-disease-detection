@@ -1,0 +1,17 @@
+# Production web server: automatic HTTPS (Let's Encrypt) and one domain for site + API.
+# DOMAIN comes from .env, e.g. DOMAIN=phytoscan.example.com
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	request_body /api/* {
+		max_size 25MB
+	}
+
+	@backend path /api/* /uploads/*
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

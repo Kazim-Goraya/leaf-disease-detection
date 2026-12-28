@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { ClassList } from "@/components/ClassList";
+import { ClassScoreChart } from "@/components/ClassScoreChart";
 import { ConfusionMatrix } from "@/components/ConfusionMatrix";
 import { formatLabel, percent } from "@/lib/labels";
 import { LOW_CONFIDENCE, metrics } from "@/lib/metrics";
@@ -110,9 +111,9 @@ export default function AboutPage() {
         <section aria-labelledby="results-title" className="section border-b border-line">
           <h2 id="results-title" className="section-title">Measured results</h2>
           <p className="measure mt-6 text-stone">
-            Measured on {dateFormat.format(new Date(metrics.measured_on))} with{" "}
-            <code className="rounded bg-surface px-1.5 py-0.5 text-[15px]">scripts/evaluate.py</code> on all{" "}
-            {metrics.images.toLocaleString("en-GB")} validation images.
+            These scores show how well the model recognises leaf diseases across{" "}
+            {metrics.images.toLocaleString("en-GB")} validation images. Last measured on{" "}
+            {dateFormat.format(new Date(metrics.measured_on))}.
           </p>
 
           <dl className="mt-10 grid gap-6 sm:grid-cols-3">
@@ -175,6 +176,7 @@ export default function AboutPage() {
           </p>
 
           <h3 className="subheading mt-14">Results for each class</h3>
+          <ClassScoreChart classes={metrics.per_class} />
           <div className="relative mt-6 overflow-x-auto rounded-xl border border-line bg-surface" tabIndex={0} role="region" aria-label="Results for each class">
             <table className="w-full text-left tabular-nums">
               <caption className="sr-only">Precision, recall and F1 score for each class on the validation images</caption>

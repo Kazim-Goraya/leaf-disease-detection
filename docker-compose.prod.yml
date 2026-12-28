@@ -1,0 +1,46 @@
+# Production settings, merged on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Caddy is the only public entry point (ports 80 and 443) and sends
+# /api/* and /uploads/* to the backend, everything else to the website.
+services:
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    restart: unless-stopped
+
+  db:
+    restart: always
+
+  backend:
+    ports: !reset []
+    # Trust X-Forwarded-For from Caddy so rate limits see each visitor's real IP
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--proxy-headers", "--forwarded-allow-ips", "*"]
+    environment:
+      FRONTEND_ORIGIN: https://${DOMAIN}
+      COOKIE_SECURE: "true"
+      COOKIE_DOMAIN: ""
+    restart: always
+
+  frontend:
+    ports: !reset []
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: ""   # same domain: the site calls /api/... directly
+    restart: always
+
+volumes:
+  caddy_data:
+  caddy_config:
