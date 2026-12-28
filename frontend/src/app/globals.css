@@ -127,6 +127,36 @@
   to { background-position: 300px 150px; }
 }
 
+/* ── Home page scroll animation: see ScrollReveal.tsx ── */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-reveal="shown"] {
+    transition:
+      opacity 600ms ease-out var(--reveal-delay, 0ms),
+      translate 700ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms);
+  }
+  [data-reveal="below"]:not(:focus-within),
+  [data-reveal="above"]:not(:focus-within) {
+    opacity: 0;
+  }
+  [data-reveal="below"] { translate: 0 36px; }
+  [data-reveal="above"] { translate: 0 -36px; }
+
+  /* The hero photo scrolls a little slower than the page */
+  @supports (animation-timeline: scroll()) {
+    .hero-photos {
+      animation: hero-parallax linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 700px;
+    }
+  }
+}
+@keyframes hero-parallax {
+  to { translate: 0 110px; }
+}
+
+/* ── Plant assistant: each word of a reply fades in as it is written ── */
+.word-in { animation: fade-in 450ms ease-out both; }
+
 /* ── Plant assistant: glass window ── */
 .glass {
   background: rgb(255 255 255 / 0.86);

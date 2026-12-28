@@ -3,7 +3,7 @@
 import { ArrowUp, LoaderCircle, RotateCcw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAssistant } from "@/lib/assistant";
-import { SimpleMarkdown } from "@/lib/markdown";
+import { SimpleMarkdown, tidyPartial } from "@/lib/markdown";
 
 type Props = {
   id: string;
@@ -21,11 +21,18 @@ export function ChatPanel({ id, titleId, onClose, inputRef }: Props) {
   const inputId = useId();
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Keep the newest message in view
+  const following = useRef(true); // false while the reader has scrolled up
+
+  // Opening the chat or sending a question goes to the newest message
+  useEffect(() => {
+    if (open || sending) following.current = true;
+  }, [open, sending]);
+
+  // Keep the newest text in view as it is written, unless the reader has scrolled up
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [messages.length, sending, open]);
+    if (el && following.current) el.scrollTop = el.scrollHeight;
+  }, [messages, sending, open]);
 
   const submit = async (content: string) => {
     const question = content.trim();
@@ -37,6 +44,7 @@ export function ChatPanel({ id, titleId, onClose, inputRef }: Props) {
   };
 
   const empty = messages.length === 0 && !sending;
+  const writing = sending && messages.at(-1)?.role === "assistant"; // the reply has started to appear
 
   return (
     <div
@@ -73,9 +81,14 @@ export function ChatPanel({ id, titleId, onClose, inputRef }: Props) {
 
       <div
         ref={listRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        }}
         className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4"
         role="log"
         aria-live="polite"
+        aria-busy={writing} // screen readers wait for the whole reply instead of reading every few words
         aria-label="Conversation"
       >
         {loading ? (
@@ -104,12 +117,16 @@ export function ChatPanel({ id, titleId, onClose, inputRef }: Props) {
             ) : (
               <div key={i} className="w-fit max-w-[92%] rounded-[18px] rounded-bl-md bg-white px-3.5 py-2 text-[15px] shadow-sm ring-1 ring-black/5">
                 <p className="sr-only">Assistant:</p>
-                <SimpleMarkdown text={m.content} />
+                {writing && i === messages.length - 1 ? (
+                  <SimpleMarkdown text={tidyPartial(m.content)} fade />
+                ) : (
+                  <SimpleMarkdown text={m.content} />
+                )}
               </div>
             ),
           )
         )}
-        {sending && (
+        {sending && !writing && (
           <p className="flex items-center gap-2 text-[14px] text-stone">
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             Writing a reply…

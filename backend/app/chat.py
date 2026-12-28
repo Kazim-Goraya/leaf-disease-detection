@@ -1,6 +1,7 @@
 """Plant expert chat through Groq."""
 
 import os
+from collections.abc import Iterator
 
 from groq import Groq
 
@@ -24,7 +25,8 @@ class ChatUnavailable(Exception):
     pass
 
 
-def reply(history: list[dict], question: str, result_context: str | None) -> str:
+def stream_reply(history: list[dict], question: str, result_context: str | None) -> Iterator[str]:
+    """Yield the answer piece by piece. Raises ChatUnavailable if it can't start or stops before the end."""
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
         raise ChatUnavailable("GROQ_API_KEY is not set")
@@ -38,15 +40,29 @@ def reply(history: list[dict], question: str, result_context: str | None) -> str
     messages.append({"role": "user", "content": question})
 
     try:
-        response = Groq(api_key=api_key).chat.completions.create(
+        started = finished = False
+        with Groq(api_key=api_key).chat.completions.create(
             model=GROQ_MODEL,
             messages=messages,
             max_tokens=1000,
             reasoning_effort="low",
-        )
+            stream=True,
+        ) as stream:
+            for chunk in stream:
+                if not chunk.choices:
+                    continue
+                choice = chunk.choices[0]
+                text = choice.delta.content or ""
+                if not started:
+                    text = text.lstrip()
+                if text:
+                    started = True
+                    yield text
+                if choice.finish_reason:
+                    finished = True
     except Exception as e:  # network errors, rate limits, bad key
         raise ChatUnavailable(str(e)) from e
-    text = (response.choices[0].message.content or "").strip()
-    if not text:
+    if not started:
         raise ChatUnavailable("Empty reply")
-    return text
+    if not finished:
+        raise ChatUnavailable("The reply was cut off")

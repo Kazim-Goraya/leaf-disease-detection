@@ -20,6 +20,43 @@ type Assistant = {
   attach: (id: string | null) => void;
 };
 
+const TYPE_INTERVAL_MS = 40;
+const WORD_FADE_MS = 450; // same as .word-in in globals.css
+
+/**
+ * Shows text at a steady, readable pace however unevenly it arrives: whole words at a time,
+ * more when it falls behind. `finish` resolves once everything received is on screen and has faded in.
+ */
+function createTypewriter(show: (text: string) => void) {
+  let received = "";
+  let shown = 0;
+  let onCaughtUp: (() => void) | null = null;
+  const timer = setInterval(() => {
+    const waiting = received.length - shown;
+    if (waiting > 0) {
+      const target = shown + Math.min(waiting, Math.max(3, Math.ceil(waiting / 25)));
+      const wordEnd = received.slice(target).search(/\s/);
+      // The last word may still be arriving: hold it back until it is complete
+      const next = wordEnd >= 0 ? target + wordEnd : onCaughtUp ? received.length : shown;
+      if (next > shown) {
+        shown = next;
+        show(received.slice(0, shown));
+      }
+    }
+    if (shown === received.length) onCaughtUp?.();
+  }, TYPE_INTERVAL_MS);
+  return {
+    push: (piece: string) => {
+      received += piece;
+    },
+    finish: async () => {
+      await new Promise<void>((resolve) => (onCaughtUp = resolve));
+      await new Promise((resolve) => setTimeout(resolve, WORD_FADE_MS));
+    },
+    stop: () => clearInterval(timer),
+  };
+}
+
 const AssistantContext = createContext<Assistant | null>(null);
 
 export function useAssistant() {
@@ -36,6 +73,7 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<string | null>(null);
+  const run = useRef(0); // goes up with every question and change of check, so an old reply can't write into a new chat
 
   const loading = conversationId !== null && loadedFor !== conversationId;
 
@@ -65,20 +103,29 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
       if (!question || sending || !conversationId) return false;
       setError(null);
       setSending(true);
-      setMessages((prev) => [...prev, { role: "user", content: question }]);
+      const before = messages;
+      const asked: Message[] = [...before, { role: "user", content: question }];
+      setMessages(asked);
+      const current = ++run.current;
+      const typewriter = createTypewriter((text) => {
+        if (run.current === current) setMessages([...asked, { role: "assistant", content: text }]);
+      });
       try {
-        const answer = await api.sendMessage(conversationId, question);
-        setMessages((prev) => [...prev, answer]);
+        // If the visitor moves to another check the reply is still read to the end, so the server saves it
+        await api.streamReply(conversationId, question, typewriter.push);
+        await typewriter.finish();
         return true;
       } catch {
-        setMessages((prev) => prev.slice(0, -1)); // take the unsent question back out
+        if (run.current !== current) return true;
+        setMessages(before); // half an answer could mislead: take it and the question back out
         setError("The reply didn't arrive. Send again.");
         return false;
       } finally {
-        setSending(false);
+        typewriter.stop();
+        if (run.current === current) setSending(false);
       }
     },
-    [sending, conversationId],
+    [sending, conversationId, messages],
   );
 
   const clear = useCallback(async () => {
@@ -111,6 +158,8 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
 
   const attach = useCallback((id: string | null) => {
     // Switching check (or leaving the page): never show or extend the previous chat
+    run.current++;
+    setSending(false);
     setConversationId(id);
     setMessages([]);
     setLoadedFor(null);

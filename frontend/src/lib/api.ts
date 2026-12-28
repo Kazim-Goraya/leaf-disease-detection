@@ -57,7 +57,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** Sends a request and throws ApiError unless it succeeded. */
+async function send(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
     // The session cookie travels with every request (it is HttpOnly, so scripts never see it)
@@ -72,6 +73,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       .catch(() => null);
     throw new ApiError(res.status, detail);
   }
+  return res;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await send(path, init);
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
@@ -81,6 +87,29 @@ const json = (method: string, body: unknown): RequestInit => ({
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
+
+/** Reads a chat reply as it is written. Resolves once the server has saved it; throws if it breaks off. */
+async function streamReply(id: string, content: string, onText: (piece: string) => void): Promise<void> {
+  const res = await send(`/conversations/${id}/messages`, json("POST", { content }));
+  if (!res.body) throw new ApiError(0);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) throw new ApiError(0); // ended without the "done" line
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? ""; // the last line may still be incomplete
+    for (const line of lines) {
+      if (!line) continue;
+      const event = JSON.parse(line) as { text?: string; done?: true; error?: true };
+      if (event.error) throw new ApiError(502);
+      if (event.text) onText(event.text);
+      if (event.done) return;
+    }
+  }
+}
 
 const query = (params: Record<string, string | null | undefined>) => {
   const q = new URLSearchParams();
@@ -95,7 +124,7 @@ export const api = {
   // Diagnose
   createConversation: () => request<{ id: string }>("/conversations", { method: "POST" }),
   messages: (id: string) => request<Message[]>(`/conversations/${id}/messages`),
-  sendMessage: (id: string, content: string) => request<Message>(`/conversations/${id}/messages`, json("POST", { content })),
+  streamReply,
   clearMessages: (id: string) => request<void>(`/conversations/${id}/messages`, { method: "DELETE" }),
   predictions: (id: string) => request<Prediction[]>(`/conversations/${id}/predictions`),
   predict: (id: string, file: File) => {

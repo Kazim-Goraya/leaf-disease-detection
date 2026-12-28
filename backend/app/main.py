@@ -1,25 +1,28 @@
 """PhytoScan API: leaf predictions, plant chat and history, accounts and CropPulse."""
 
 import io
+import json
+import logging
 import os
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 
 from . import auth, community, db, uploads
 from .auth import FRONTEND_ORIGIN, current_user
-from .chat import ChatUnavailable, reply
+from .chat import ChatUnavailable, stream_reply
 from .model import CLASSES, LeafModel
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 ALLOWED_FORMATS = {"JPEG", "PNG"}
 
 state: dict = {}
+log = logging.getLogger("uvicorn.error")
 
 
 @asynccontextmanager
@@ -90,6 +93,8 @@ def get_messages(cid: str, user: dict | None = Depends(current_user)):
 
 @app.post("/api/conversations/{cid}/messages")
 def post_message(cid: str, body: NewMessage, user: dict | None = Depends(current_user)):
+    """Stream the answer as one JSON object per line: {"text": ...} pieces, then {"done": true} once it is
+    saved, or {"error": true} if it broke off (nothing is saved then)."""
     require_conversation(cid, user)
     question = body.content.strip()
     if not question:
@@ -102,12 +107,28 @@ def post_message(cid: str, body: NewMessage, user: dict | None = Depends(current
         matches = ", ".join(f"{readable[m['label']]} ({m['confidence'] * 100:.0f}%)" for m in latest["top3"])
         context = f"photo '{latest['image']}', top matches: {matches}"
 
+    pieces = stream_reply(db.list_messages(cid), question, context)
     try:
-        answer = reply(db.list_messages(cid), question, context)
-    except ChatUnavailable:
+        first = next(pieces)  # wait for the first words, so a failure to start is still a plain 502
+    except ChatUnavailable as e:
+        log.warning("Chat reply failed to start: %s", e)
         raise HTTPException(502, "The assistant is unavailable")
-    db.add_exchange(cid, question, answer)
-    return {"role": "assistant", "content": answer}
+
+    def events():
+        answer = first
+        yield json.dumps({"text": first}) + "\n"
+        try:
+            for piece in pieces:
+                answer += piece
+                yield json.dumps({"text": piece}) + "\n"
+            db.add_exchange(cid, question, answer.strip())
+        except Exception as e:  # headers are already sent, so the failure has to travel in the stream
+            log.warning("Chat reply broke off: %s", e)
+            yield json.dumps({"error": True}) + "\n"
+            return
+        yield json.dumps({"done": True}) + "\n"
+
+    return StreamingResponse(events(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
 
 
 @app.delete("/api/conversations/{cid}/messages", status_code=204)
